@@ -1,10 +1,17 @@
-import {Button} from "@/components/ui/button"
+export const runtime = 'nodejs';
 
-const Page=() =>{
-   return(
-    <div>
-      Hello World
+import { getPrisma } from '@/lib/db';
+
+const Page = async () => {
+  const prisma = getPrisma();
+  const users = await prisma.user.findMany();
+
+  return (
+    <div style={{ padding: 20 }}>
+      <h1>Users</h1>
+      <pre>{JSON.stringify(users, null, 2)}</pre>
     </div>
-   );
+  );
 };
+
 export default Page;
