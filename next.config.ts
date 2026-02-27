@@ -1,7 +1,13 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  webpack: (config) => {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      '.prisma/client/default': require.resolve('.prisma/client/default'),
+    };
+    return config;
+  },
 };
 
 export default nextConfig;
