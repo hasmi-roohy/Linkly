@@ -1,16 +1,21 @@
-export const runtime = 'nodejs';
-
-import { getPrisma } from '@/lib/db';
+import { trpc, getQueryClient, caller } from "@/trpc/server";
+import { Client } from "./client";
+import { HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { Suspense } from "react";
 
 const Page = async () => {
-  const prisma = getPrisma();
-  const users = await prisma.user.findMany();
+  const queryClient = getQueryClient();
+  const users = await caller.getUsers();
+  void queryClient.prefetchQuery(trpc.getUsers.queryOptions());
 
   return (
-    <div style={{ padding: 20 }}>
-      <h1>Users</h1>
-      <pre>{JSON.stringify(users, null, 2)}</pre>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <div style={{ padding: 20 }}>
+        <Suspense fallback={<div>Loading...</div>}>
+          <Client users={users} />
+        </Suspense>
+      </div>
+    </HydrationBoundary>
   );
 };
 
