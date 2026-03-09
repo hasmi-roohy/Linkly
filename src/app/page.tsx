@@ -17,6 +17,9 @@ const Page = () => {
       toast.success("AI job queued");
      
     },
+    onError:() =>{
+      toast.error("something went wrong");
+    }
   }));
 
   const create = useMutation(trpc.createWorkflow.mutationOptions({
