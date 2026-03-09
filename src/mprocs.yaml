@@ -1,0 +1,7 @@
+procs:
+  next:
+    cmd: ["npm", "run", "dev"]
+  inngest:
+    cmd: ["npm", "run", "inngest:dev"]
+  ngrok:
+    cmd: ["npm", "run", "ngrok:dev"]
