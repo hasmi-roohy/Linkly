@@ -1,11 +1,10 @@
 import { LoginForm } from "@/features/auth/components/login-form";
+import { requireUnauth } from "@/lib/auth-utils";
 
-const Page = () => {
-  return (
-    <div className="flex min-h-screen items-center justify-center">    
-      <LoginForm />
-    </div>
-  );
+const Page = async () => {
+  await requireUnauth();
+
+  return <LoginForm />;
 };
 
 export default Page;

@@ -1,14 +1,10 @@
-
-
 import { RegisterForm } from "@/features/auth/components/register-form";
 import { requireUnauth } from "@/lib/auth-utils";
+
 const Page = async () => {
-       await requireUnauth();
-  return (
-    <div className="flex min-h-screen items-center justify-center">
-      <RegisterForm />
-    </div>
-  );
+  await requireUnauth();
+
+  return <RegisterForm />;
 };
 
 export default Page;
