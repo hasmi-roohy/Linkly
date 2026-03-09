@@ -1,8 +1,8 @@
+import { auth } from "@/lib/auth";
 import { initTRPC, TRPCError } from "@trpc/server";
+import { headers } from "next/headers";
 import { cache } from "react";
 import superjson from "superjson";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 
 export const createTRPCContext = cache(async () => {
   return {};
@@ -30,5 +30,8 @@ export const protectedProcedure = baseProcedure.use(async ({ ctx, next }) => {
     });
   }
 
-  return next({ ctx: { ...ctx, auth:session } });
+  return next({ ctx: { ...ctx, auth: session } });
 });
+
+// No billing - premiumProcedure is same as protectedProcedure
+export const premiumProcedure = protectedProcedure;

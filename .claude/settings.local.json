@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install @inngest/realtime @paralleldrive/cuid2 @xyflow/react cryptr handlebars html-entities jotai ky nuqs random-word-slugs react-error-boundary toposort)",
+      "Bash(npm install -D dotenv-cli @types/toposort)",
+      "Bash(npm uninstall @base-ui/react)",
+      "Bash(npx prisma generate)",
+      "Bash(ls -la \"C:/Users/tappe/OneDrive/Desktop/sreedhar/mini-project/Linkly/src/app/\\(dashboard\\)/\\(rest\\)/workflows/page.tsx\")",
+      "Bash(ls -la \"C:/Users/tappe/OneDrive/Desktop/sreedhar/mini-project/Linkly/src/app/\\(dashboard\\)/\\(rest\\)/credentials/page.tsx\")",
+      "Bash(ls -la \"C:/Users/tappe/OneDrive/Desktop/sreedhar/mini-project/Linkly/src/app/\\(dashboard\\)/\\(rest\\)/credentials/new/page.tsx\")",
+      "Bash(ls -la \"C:/Users/tappe/OneDrive/Desktop/sreedhar/mini-project/Linkly/src/app/\\(dashboard\\)/\\(rest\\)/credentials/[credentialId]/page.tsx\")",
+      "Bash(ls -la \"C:/Users/tappe/OneDrive/Desktop/sreedhar/mini-project/Linkly/src/app/\\(auth\\)/signup/page.tsx\")",
+      "Bash(ls \"C:/Users/tappe/OneDrive/Desktop/sreedhar/mini-project/Linkly/src/app/\\(auth\\)/sign-up\")",
+      "Bash(npx tsc --noEmit)",
+      "Bash(npm run build)"
+    ]
+  }
+}

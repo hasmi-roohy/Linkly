@@ -1,29 +1,12 @@
-import { baseProcedure,createTRPCRouter, protectedProcedure } from "../init";
-import { prisma } from "@/lib/db";
-import { inngest } from "@/inngest/client";
-import { google } from "@ai-sdk/google";
-import { generateText } from "ai";
+import { createTRPCRouter } from "../init";
+import { workflowsRouter } from "@/features/workflows/server/routers";
+import { credentialsRouter } from "@/features/credentials/server/routers";
+import { executionsRouter } from "@/features/executions/server/routers";
 
 export const appRouter = createTRPCRouter({
-  testAi: baseProcedure.mutation(async () => {
-   await inngest.send({
-    name:"execute/ai",
-  })
-  }),
-
-  getWorkflows: protectedProcedure.query(() => {
-    return prisma.workflow.findMany();
-  }),
-
-  createWorkflow: protectedProcedure.mutation(async () => {
-    await inngest.send({
-      name: "test/hello.world",
-      data: {
-        email: "honeyhasmi7412@gmail.com",
-      },
-    });
-    return { success: true, message: "job queued" };
-  }),
+  workflows: workflowsRouter,
+  credentials: credentialsRouter,
+  executions: executionsRouter,
 });
 
 export type AppRouter = typeof appRouter;
