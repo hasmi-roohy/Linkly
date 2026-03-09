@@ -18,6 +18,7 @@
     "@ai-sdk/openai": "^3.0.41",
     "@hookform/resolvers": "^5.2.2",
     "@inngest/realtime": "^0.4.6",
+    "@opentelemetry/winston-transport": "^0.23.0",
     "@paralleldrive/cuid2": "^3.3.0",
     "@prisma/client": "^6.16.3",
     "@sentry/nextjs": "^10.42.0",
