@@ -4,6 +4,7 @@ import { generateText } from "ai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import type { NodeExecutor } from "@/features/executions/types";
 import { geminiChannel } from "@/inngest/channels/gemini";
+import { safePublish } from "@/inngest/safe-publish";
 import prisma from "@/lib/db";
 import { decrypt } from "@/lib/encryption";
 
@@ -29,15 +30,19 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
   step,
   publish,
 }) => {
-  await publish(
+  console.log("[Linkly][Gemini] Starting execution for node", nodeId);
+
+  await safePublish(publish,
     geminiChannel().status({
       nodeId,
       status: "loading",
     }),
   );
 
+  console.log("[Linkly][Gemini] Validating inputs for node", nodeId);
+
   if (!data.variableName) {
-    await publish(
+    await safePublish(publish,
       geminiChannel().status({
         nodeId,
         status: "error",
@@ -47,7 +52,7 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
   }
 
   if (!data.credentialId) {
-    await publish(
+    await safePublish(publish,
       geminiChannel().status({
         nodeId,
         status: "error",
@@ -57,7 +62,7 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
   }
 
   if (!data.userPrompt) {
-    await publish(
+    await safePublish(publish,
       geminiChannel().status({
         nodeId,
         status: "error",
@@ -81,7 +86,7 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
   });
 
   if (!credential) {
-    await publish(
+    await safePublish(publish,
       geminiChannel().status({
         nodeId,
         status: "error",
@@ -95,6 +100,8 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
   });
 
   try {
+    console.log("[Linkly][Gemini] Generating text for node", nodeId);
+
     const { steps } = await step.ai.wrap(
       "gemini-generate-text",
       generateText,
@@ -115,12 +122,14 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
         ? steps[0].content[0].text
         : "";
 
-    await publish(
+    await safePublish(publish,
       geminiChannel().status({
         nodeId,
         status: "success",
       }),
     );
+
+    console.log("[Linkly][Gemini] Success for node", nodeId);
 
     return {
       ...context,
@@ -129,7 +138,9 @@ export const geminiExecutor: NodeExecutor<GeminiData> = async ({
       },
     }
   } catch (error) {
-     await publish(
+    console.log("[Linkly][Gemini] Error for node", nodeId, error);
+
+    await safePublish(publish,
       geminiChannel().status({
         nodeId,
         status: "error",

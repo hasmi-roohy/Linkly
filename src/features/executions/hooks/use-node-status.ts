@@ -1,14 +1,14 @@
 import type { Realtime } from "@inngest/realtime";
 import { useInngestSubscription } from "@inngest/realtime/hooks";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { NodeStatus } from "@/components/react-flow/node-status-indicator";
 
 interface UseNodeStatusOptions {
   nodeId: string;
   channel: string;
   topic: string;
-  refreshToken: () => Promise<Realtime.Subscribe.Token>;
-};
+  refreshToken: () => Promise<Realtime.Subscribe.Token | null>;
+}
 
 export function useNodeStatus({
   nodeId,
@@ -17,10 +17,20 @@ export function useNodeStatus({
   refreshToken,
 }: UseNodeStatusOptions) {
   const [status, setStatus] = useState<NodeStatus>("initial");
+  const [realtimeAvailable, setRealtimeAvailable] = useState(true);
+
+  const safeRefreshToken = useCallback(async () => {
+    const token = await refreshToken();
+    if (token === null) {
+      setRealtimeAvailable(false);
+      throw new Error("Inngest Realtime unavailable");
+    }
+    return token;
+  }, [refreshToken]);
 
   const { data } = useInngestSubscription({
-    refreshToken,
-    enabled: true,
+    refreshToken: safeRefreshToken,
+    enabled: realtimeAvailable,
   });
 
   useEffect(() => {
@@ -52,4 +62,4 @@ export function useNodeStatus({
   }, [data, nodeId, channel, topic]);
 
   return status;
-};
+}

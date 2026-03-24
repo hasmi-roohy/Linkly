@@ -9,11 +9,14 @@ export type GeminiToken = Realtime.Token<
   ["status"]
 >;
 
-export async function fetchGeminiRealtimeToken(): Promise<GeminiToken> {
-  const token = await getSubscriptionToken(inngest, {
-    channel: geminiChannel(),
-    topics: ["status"],
-  });
-
-  return token;
-};
+export async function fetchGeminiRealtimeToken(): Promise<GeminiToken | null> {
+  try {
+    const token = await getSubscriptionToken(inngest, {
+      channel: geminiChannel(),
+      topics: ["status"],
+    });
+    return token;
+  } catch {
+    return null;
+  }
+}

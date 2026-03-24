@@ -9,11 +9,14 @@ export type SlackToken = Realtime.Token<
   ["status"]
 >;
 
-export async function fetchSlackRealtimeToken(): Promise<SlackToken> {
-  const token = await getSubscriptionToken(inngest, {
-    channel: slackChannel(),
-    topics: ["status"],
-  });
-
-  return token;
-};
+export async function fetchSlackRealtimeToken(): Promise<SlackToken | null> {
+  try {
+    const token = await getSubscriptionToken(inngest, {
+      channel: slackChannel(),
+      topics: ["status"],
+    });
+    return token;
+  } catch {
+    return null;
+  }
+}

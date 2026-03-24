@@ -9,11 +9,14 @@ export type HttpRequestToken = Realtime.Token<
   ["status"]
 >;
 
-export async function fetchHttpRequestRealtimeToken(): Promise<HttpRequestToken> {
-  const token = await getSubscriptionToken(inngest, {
-    channel: httpRequestChannel(),
-    topics: ["status"],
-  });
-
-  return token;
-};
+export async function fetchHttpRequestRealtimeToken(): Promise<HttpRequestToken | null> {
+  try {
+    const token = await getSubscriptionToken(inngest, {
+      channel: httpRequestChannel(),
+      topics: ["status"],
+    });
+    return token;
+  } catch {
+    return null;
+  }
+}

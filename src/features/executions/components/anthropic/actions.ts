@@ -9,11 +9,14 @@ export type AnthropicToken = Realtime.Token<
   ["status"]
 >;
 
-export async function fetchAnthropicRealtimeToken(): Promise<AnthropicToken> {
-  const token = await getSubscriptionToken(inngest, {
-    channel: anthropicChannel(),
-    topics: ["status"],
-  });
-
-  return token;
-};
+export async function fetchAnthropicRealtimeToken(): Promise<AnthropicToken | null> {
+  try {
+    const token = await getSubscriptionToken(inngest, {
+      channel: anthropicChannel(),
+      topics: ["status"],
+    });
+    return token;
+  } catch {
+    return null;
+  }
+}

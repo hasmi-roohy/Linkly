@@ -3,6 +3,7 @@ import { decode } from "html-entities";
 import { NonRetriableError } from "inngest";
 import type { NodeExecutor } from "@/features/executions/types";
 import { discordChannel } from "@/inngest/channels/discord";
+import { safePublish } from "@/inngest/safe-publish";
 import ky from "ky";
 
 Handlebars.registerHelper("json", (context) => {
@@ -26,15 +27,43 @@ export const discordExecutor: NodeExecutor<DiscordData> = async ({
   step,
   publish,
 }) => {
-  await publish(
+  console.log("[Linkly][Discord] Starting executor for node:", nodeId);
+
+  await safePublish(publish,
     discordChannel().status({
       nodeId,
       status: "loading",
     }),
   );
 
+  // --- Validation (all upfront) ---
+  console.log("[Linkly][Discord] Validating inputs");
+
+  if (!data.variableName) {
+    console.log("[Linkly][Discord] Error: Variable name is missing");
+    await safePublish(publish,
+      discordChannel().status({
+        nodeId,
+        status: "error",
+      }),
+    );
+    throw new NonRetriableError("Discord node: Variable name is missing");
+  }
+
+  if (!data.webhookUrl) {
+    console.log("[Linkly][Discord] Error: Webhook URL is required");
+    await safePublish(publish,
+      discordChannel().status({
+        nodeId,
+        status: "error",
+      }),
+    );
+    throw new NonRetriableError("Discord node: Webhook URL is required");
+  }
+
   if (!data.content) {
-    await publish(
+    console.log("[Linkly][Discord] Error: Message content is required");
+    await safePublish(publish,
       discordChannel().status({
         nodeId,
         status: "error",
@@ -43,6 +72,7 @@ export const discordExecutor: NodeExecutor<DiscordData> = async ({
     throw new NonRetriableError("Discord node: Message content is required");
   }
 
+  // --- Template & decode ---
   const rawContent = Handlebars.compile(data.content)(context);
   const content = decode(rawContent);
   const username = data.username
@@ -50,43 +80,27 @@ export const discordExecutor: NodeExecutor<DiscordData> = async ({
     : undefined;
 
   try {
-    const result = await step.run("discord-webhook", async () => {
-      if (!data.webhookUrl) {
-        await publish(
-          discordChannel().status({
-            nodeId,
-            status: "error",
-          }),
-        );
-        throw new NonRetriableError("Discord node: Webhook URL is required");
-      }
+    console.log("[Linkly][Discord] Sending webhook to Discord");
 
-      await ky.post(data.webhookUrl, {
+    const result = await step.run("discord-webhook", async () => {
+      await ky.post(data.webhookUrl!, {
         json: {
           content: content.slice(0, 2000), // Discord's max message length
           username,
         },
       });
 
-      if (!data.variableName) {
-        await publish(
-          discordChannel().status({
-            nodeId,
-            status: "error",
-          })
-        );
-        throw new NonRetriableError("Discord node: Variable name is missing");
-      }
-
       return {
         ...context,
-        [data.variableName]: {
+        [data.variableName!]: {
           messageContent: content.slice(0, 2000),
         },
       };
     });
 
-    await publish(
+    console.log("[Linkly][Discord] Success for node:", nodeId);
+
+    await safePublish(publish,
       discordChannel().status({
         nodeId,
         status: "success",
@@ -95,7 +109,9 @@ export const discordExecutor: NodeExecutor<DiscordData> = async ({
 
     return result;
   } catch (error) {
-     await publish(
+    console.log("[Linkly][Discord] Error for node:", nodeId, error);
+
+    await safePublish(publish,
       discordChannel().status({
         nodeId,
         status: "error",

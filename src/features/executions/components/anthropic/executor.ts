@@ -4,6 +4,7 @@ import { generateText } from "ai";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import type { NodeExecutor } from "@/features/executions/types";
 import { anthropicChannel } from "@/inngest/channels/anthropic";
+import { safePublish } from "@/inngest/safe-publish";
 import prisma from "@/lib/db";
 import { decrypt } from "@/lib/encryption";
 
@@ -29,15 +30,19 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
   step,
   publish,
 }) => {
-  await publish(
+  console.log("[Linkly][Anthropic] Starting execution for node", nodeId);
+
+  await safePublish(publish,
     anthropicChannel().status({
       nodeId,
       status: "loading",
     }),
   );
 
+  console.log("[Linkly][Anthropic] Validating inputs for node", nodeId);
+
   if (!data.variableName) {
-    await publish(
+    await safePublish(publish,
       anthropicChannel().status({
         nodeId,
         status: "error",
@@ -47,7 +52,7 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
   }
 
   if (!data.credentialId) {
-    await publish(
+    await safePublish(publish,
       anthropicChannel().status({
         nodeId,
         status: "error",
@@ -57,7 +62,7 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
   }
 
   if (!data.userPrompt) {
-    await publish(
+    await safePublish(publish,
       anthropicChannel().status({
         nodeId,
         status: "error",
@@ -81,7 +86,7 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
   });
 
   if (!credential) {
-    await publish(
+    await safePublish(publish,
       anthropicChannel().status({
         nodeId,
         status: "error",
@@ -95,6 +100,8 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
   });
 
   try {
+    console.log("[Linkly][Anthropic] Generating text for node", nodeId);
+
     const { steps } = await step.ai.wrap(
       "anthropic-generate-text",
       generateText,
@@ -115,12 +122,14 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
         ? steps[0].content[0].text
         : "";
 
-    await publish(
+    await safePublish(publish,
       anthropicChannel().status({
         nodeId,
         status: "success",
       }),
     );
+
+    console.log("[Linkly][Anthropic] Success for node", nodeId);
 
     return {
       ...context,
@@ -129,7 +138,9 @@ export const anthropicExecutor: NodeExecutor<AnthropicData> = async ({
       },
     }
   } catch (error) {
-     await publish(
+    console.log("[Linkly][Anthropic] Error for node", nodeId, error);
+
+    await safePublish(publish,
       anthropicChannel().status({
         nodeId,
         status: "error",

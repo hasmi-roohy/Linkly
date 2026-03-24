@@ -9,11 +9,14 @@ export type DiscordToken = Realtime.Token<
   ["status"]
 >;
 
-export async function fetchDiscordRealtimeToken(): Promise<DiscordToken> {
-  const token = await getSubscriptionToken(inngest, {
-    channel: discordChannel(),
-    topics: ["status"],
-  });
-
-  return token;
-};
+export async function fetchDiscordRealtimeToken(): Promise<DiscordToken | null> {
+  try {
+    const token = await getSubscriptionToken(inngest, {
+      channel: discordChannel(),
+      topics: ["status"],
+    });
+    return token;
+  } catch {
+    return null;
+  }
+}

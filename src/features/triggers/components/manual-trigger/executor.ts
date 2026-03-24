@@ -1,5 +1,6 @@
 import type { NodeExecutor } from "@/features/executions/types";
 import { manualTriggerChannel } from "@/inngest/channels/manual-trigger";
+import { safePublish } from "@/inngest/safe-publish";
 
 type ManualTriggerData = Record<string, unknown>;
 
@@ -9,7 +10,10 @@ export const manualTriggerExecutor: NodeExecutor<ManualTriggerData> = async ({
   step,
   publish,
 }) => {
-  await publish(
+  console.log("[Linkly][ManualTrigger] Starting manual trigger for node:", nodeId);
+
+  await safePublish(
+    publish,
     manualTriggerChannel().status({
       nodeId,
       status: "loading",
@@ -18,12 +22,14 @@ export const manualTriggerExecutor: NodeExecutor<ManualTriggerData> = async ({
 
   const result = await step.run("manual-trigger", async () => context);
 
-  await publish(
+  await safePublish(
+    publish,
     manualTriggerChannel().status({
       nodeId,
       status: "success",
     }),
   );
 
+  console.log("[Linkly][ManualTrigger] Completed successfully for node:", nodeId);
   return result;
 };

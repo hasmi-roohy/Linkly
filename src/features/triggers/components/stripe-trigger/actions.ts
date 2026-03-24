@@ -9,11 +9,14 @@ export type StripeTriggerToken = Realtime.Token<
   ["status"]
 >;
 
-export async function fetchStripeTriggerRealtimeToken(): Promise<StripeTriggerToken> {
-  const token = await getSubscriptionToken(inngest, {
-    channel: stripeTriggerChannel(),
-    topics: ["status"],
-  });
-
-  return token;
-};
+export async function fetchStripeTriggerRealtimeToken(): Promise<StripeTriggerToken | null> {
+  try {
+    const token = await getSubscriptionToken(inngest, {
+      channel: stripeTriggerChannel(),
+      topics: ["status"],
+    });
+    return token;
+  } catch {
+    return null;
+  }
+}

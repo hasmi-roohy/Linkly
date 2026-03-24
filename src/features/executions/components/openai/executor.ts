@@ -4,6 +4,7 @@ import { generateText } from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 import type { NodeExecutor } from "@/features/executions/types";
 import { openAiChannel } from "@/inngest/channels/openai";
+import { safePublish } from "@/inngest/safe-publish";
 import prisma from "@/lib/db";
 import { decrypt } from "@/lib/encryption";
 
@@ -29,15 +30,19 @@ export const openAiExecutor: NodeExecutor<OpenAiData> = async ({
   step,
   publish,
 }) => {
-  await publish(
+  console.log("[Linkly][OpenAI] Starting execution for node", nodeId);
+
+  await safePublish(publish,
     openAiChannel().status({
       nodeId,
       status: "loading",
     }),
   );
 
+  console.log("[Linkly][OpenAI] Validating inputs for node", nodeId);
+
   if (!data.variableName) {
-    await publish(
+    await safePublish(publish,
       openAiChannel().status({
         nodeId,
         status: "error",
@@ -47,7 +52,7 @@ export const openAiExecutor: NodeExecutor<OpenAiData> = async ({
   }
 
   if (!data.credentialId) {
-    await publish(
+    await safePublish(publish,
       openAiChannel().status({
         nodeId,
         status: "error",
@@ -57,7 +62,7 @@ export const openAiExecutor: NodeExecutor<OpenAiData> = async ({
   }
 
   if (!data.userPrompt) {
-    await publish(
+    await safePublish(publish,
       openAiChannel().status({
         nodeId,
         status: "error",
@@ -81,7 +86,7 @@ export const openAiExecutor: NodeExecutor<OpenAiData> = async ({
   });
 
   if (!credential) {
-    await publish(
+    await safePublish(publish,
       openAiChannel().status({
         nodeId,
         status: "error",
@@ -95,6 +100,8 @@ export const openAiExecutor: NodeExecutor<OpenAiData> = async ({
   });
 
   try {
+    console.log("[Linkly][OpenAI] Generating text for node", nodeId);
+
     const { steps } = await step.ai.wrap(
       "openai-generate-text",
       generateText,
@@ -115,12 +122,14 @@ export const openAiExecutor: NodeExecutor<OpenAiData> = async ({
         ? steps[0].content[0].text
         : "";
 
-    await publish(
+    await safePublish(publish,
       openAiChannel().status({
         nodeId,
         status: "success",
       }),
     );
+
+    console.log("[Linkly][OpenAI] Success for node", nodeId);
 
     return {
       ...context,
@@ -129,7 +138,9 @@ export const openAiExecutor: NodeExecutor<OpenAiData> = async ({
       },
     }
   } catch (error) {
-     await publish(
+    console.log("[Linkly][OpenAI] Error for node", nodeId, error);
+
+    await safePublish(publish,
       openAiChannel().status({
         nodeId,
         status: "error",

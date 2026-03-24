@@ -1,5 +1,6 @@
 import type { NodeExecutor } from "@/features/executions/types";
 import { googleFormTriggerChannel } from "@/inngest/channels/google-form-trigger";
+import { safePublish } from "@/inngest/safe-publish";
 
 type GoogleFormTriggerData = Record<string, unknown>;
 
@@ -9,7 +10,10 @@ export const googleFormTriggerExecutor: NodeExecutor<GoogleFormTriggerData> = as
   step,
   publish,
 }) => {
-  await publish(
+  console.log("[Linkly][GoogleFormTrigger] Starting Google Form trigger for node:", nodeId);
+
+  await safePublish(
+    publish,
     googleFormTriggerChannel().status({
       nodeId,
       status: "loading",
@@ -18,12 +22,14 @@ export const googleFormTriggerExecutor: NodeExecutor<GoogleFormTriggerData> = as
 
   const result = await step.run("google-form-trigger", async () => context);
 
-  await publish(
+  await safePublish(
+    publish,
     googleFormTriggerChannel().status({
       nodeId,
       status: "success",
     }),
   );
 
+  console.log("[Linkly][GoogleFormTrigger] Completed successfully for node:", nodeId);
   return result;
 };

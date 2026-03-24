@@ -9,11 +9,14 @@ export type OpenAiToken = Realtime.Token<
   ["status"]
 >;
 
-export async function fetchOpenAiRealtimeToken(): Promise<OpenAiToken> {
-  const token = await getSubscriptionToken(inngest, {
-    channel: openAiChannel(),
-    topics: ["status"],
-  });
-
-  return token;
-};
+export async function fetchOpenAiRealtimeToken(): Promise<OpenAiToken | null> {
+  try {
+    const token = await getSubscriptionToken(inngest, {
+      channel: openAiChannel(),
+      topics: ["status"],
+    });
+    return token;
+  } catch {
+    return null;
+  }
+}

@@ -3,6 +3,7 @@ import { NonRetriableError } from "inngest";
 import ky, { type Options as KyOptions } from "ky";
 import type { NodeExecutor } from "@/features/executions/types";
 import { httpRequestChannel } from "@/inngest/channels/http-request";
+import { safePublish } from "@/inngest/safe-publish";
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -25,7 +26,10 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
   step,
   publish,
 }) => {
-  await publish(
+  console.log("[Linkly][HTTP] Starting HTTP request executor for node:", nodeId);
+
+  await safePublish(
+    publish,
     httpRequestChannel().status({
       nodeId,
       status: "loading",
@@ -35,37 +39,24 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
   try {
     const result = await step.run("http-request", async () => {
       if (!data.endpoint) {
-        await publish(
-          httpRequestChannel().status({
-            nodeId,
-            status: "error",
-          }),
-        );
+        console.log("[Linkly][HTTP] Error: No endpoint configured for node:", nodeId);
         throw new NonRetriableError("HTTP Request node: No endpoint configured");
       }
 
       if (!data.variableName) {
-        await publish(
-          httpRequestChannel().status({
-            nodeId,
-            status: "error",
-          }),
-        );
+        console.log("[Linkly][HTTP] Error: Variable name not configured for node:", nodeId);
         throw new NonRetriableError("HTTP Request node: Variable name not configured");
       }
 
       if (!data.method) {
-        await publish(
-          httpRequestChannel().status({
-            nodeId,
-            status: "error",
-          }),
-        );
+        console.log("[Linkly][HTTP] Error: Method not configured for node:", nodeId);
         throw new NonRetriableError("HTTP Request node: Method not configured");
       }
 
       const endpoint = Handlebars.compile(data.endpoint)(context);
       const method = data.method;
+
+      console.log("[Linkly][HTTP] Executing", method, "request to:", endpoint);
 
       const options: KyOptions = { method };
 
@@ -92,22 +83,29 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
         },
       };
 
+      console.log("[Linkly][HTTP] Request succeeded with status:", response.status);
+
       return {
         ...context,
         [data.variableName]: responsePayload,
       }
     });
 
-    await publish(
+    await safePublish(
+      publish,
       httpRequestChannel().status({
         nodeId,
         status: "success",
       }),
     );
 
+    console.log("[Linkly][HTTP] Completed successfully for node:", nodeId);
     return result;
   } catch (error) {
-    await publish(
+    console.log("[Linkly][HTTP] Error for node:", nodeId, error);
+
+    await safePublish(
+      publish,
       httpRequestChannel().status({
         nodeId,
         status: "error",

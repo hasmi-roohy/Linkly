@@ -1,5 +1,6 @@
 import type { NodeExecutor } from "@/features/executions/types";
 import { stripeTriggerChannel } from "@/inngest/channels/stripe-trigger";
+import { safePublish } from "@/inngest/safe-publish";
 
 type StripeTriggerData = Record<string, unknown>;
 
@@ -9,7 +10,10 @@ export const stripeTriggerExecutor: NodeExecutor<StripeTriggerData> = async ({
   step,
   publish,
 }) => {
-  await publish(
+  console.log("[Linkly][StripeTrigger] Starting Stripe trigger for node:", nodeId);
+
+  await safePublish(
+    publish,
     stripeTriggerChannel().status({
       nodeId,
       status: "loading",
@@ -18,12 +22,14 @@ export const stripeTriggerExecutor: NodeExecutor<StripeTriggerData> = async ({
 
   const result = await step.run("stripe-trigger", async () => context);
 
-  await publish(
+  await safePublish(
+    publish,
     stripeTriggerChannel().status({
       nodeId,
       status: "success",
     }),
   );
 
+  console.log("[Linkly][StripeTrigger] Completed successfully for node:", nodeId);
   return result;
 };
