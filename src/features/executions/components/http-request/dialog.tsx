@@ -37,14 +37,17 @@ const formSchema = z.object({
     .string()
     .min(1, { message: "Variable name is required" })
     .regex(/^[A-Za-z_$][A-Za-z0-9_$]*$/, {
-      message: "Variable name must start with a letter or underscore and container only letters, numbers, and underscores",
+      message:
+        "Variable name must start with a letter or underscore and contain only letters, numbers, and underscores",
     }),
-  endpoint: z.string()
-    .min(1, { message: "Please enter a valid URL" }),
-  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
-  body: z
+  endpoint: z
     .string()
-    .optional()
+    .min(1, { message: "URL is required" })
+    .regex(/^https?:\/\/|^{{/, {
+      message: "URL must start with http://, https://, or a {{template}}",
+    }),
+  method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
+  body: z.string().optional(),
 });
 
 export type HttpRequestFormValues = z.infer<typeof formSchema>;
@@ -54,7 +57,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: z.infer<typeof formSchema>) => void;
   defaultValues?: Partial<HttpRequestFormValues>;
-};
+}
 
 export const HttpRequestDialog = ({
   open,
@@ -72,7 +75,6 @@ export const HttpRequestDialog = ({
     },
   });
 
-  // Reset form values when dialog opens with new defaults
   useEffect(() => {
     if (open) {
       form.reset({
@@ -95,17 +97,41 @@ export const HttpRequestDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>HTTP Request</DialogTitle>
           <DialogDescription>
-            Configure settings for the HTTP Request node.
+            Call any HTTP API. The response becomes available to downstream
+            nodes.
           </DialogDescription>
         </DialogHeader>
+
+        {/* Help panel */}
+        <div className="rounded-md border border-muted bg-muted/30 p-4 text-sm space-y-2">
+          <p className="font-medium">How it works</p>
+          <ul className="list-disc list-inside space-y-1 text-muted-foreground">
+            <li>
+              Pick a method and paste the URL. <code className="text-xs">Content-Type: application/json</code> is set
+              automatically for requests with a body.
+            </li>
+            <li>
+              The response is stored as{" "}
+              <code className="text-xs">{`{{${watchVariableName}.httpResponse.data}}`}</code>{" "}
+              (parsed JSON) with{" "}
+              <code className="text-xs">.status</code> and{" "}
+              <code className="text-xs">.statusText</code> also available.
+            </li>
+            <li>
+              Insert values from upstream nodes with{" "}
+              <code className="text-xs">{"{{variable}}"}</code>.
+            </li>
+          </ul>
+        </div>
+
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
-            className="space-y-8 mt-4"
+            className="space-y-6 mt-4"
           >
             <FormField
               control={form.control}
@@ -114,19 +140,17 @@ export const HttpRequestDialog = ({
                 <FormItem>
                   <FormLabel>Variable Name</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder="myApiCall"
-                      {...field}
-                    />
+                    <Input placeholder="myApiCall" {...field} />
                   </FormControl>
                   <FormDescription>
-                    Use this name to reference the result in other nodes:{" "}
-                    {`{{${watchVariableName}.httpResponse.data}}`}
+                    Reference the response in downstream nodes as{" "}
+                    <code className="text-xs">{`{{${watchVariableName}.httpResponse.data}}`}</code>.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
             <FormField
               control={form.control}
               name="method"
@@ -151,12 +175,13 @@ export const HttpRequestDialog = ({
                     </SelectContent>
                   </Select>
                   <FormDescription>
-                    The HTTP method to use for this request
+                    Body is sent only for POST, PUT, and PATCH.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
             <FormField
               control={form.control}
               name="endpoint"
@@ -165,42 +190,48 @@ export const HttpRequestDialog = ({
                   <FormLabel>Endpoint URL</FormLabel>
                   <FormControl>
                     <Input
-                      placeholder="https://api.example.com/users/{{httpResponse.data.id}}"
+                      placeholder="https://api.example.com/users/{{googleForm.respondentEmail}}"
                       {...field}
                     />
                   </FormControl>
                   <FormDescription>
-                    Static URL or use {"{{variables}}"} for simple values or {"{{json variable}}"} to stringify objects
+                    Must start with <code className="text-xs">http://</code> or{" "}
+                    <code className="text-xs">https://</code>. Supports{" "}
+                    <code className="text-xs">{"{{variables}}"}</code>.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
+
             {showBodyField && (
               <FormField
                 control={form.control}
                 name="body"
                 render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Request Body</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder={
-                        '{\n  "userId": "{{httpResponse.data.id}}",\n  "name": "{{httpResponse.data.name}}",\n  "items": "{{httpResponse.data.items}}"\n}'
-                      }
-                      className="min-h-[120px] font-mono text-sm"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    JSON with template variables. Use {"{{variables}}"} for simple values or {"{{json variable}}"} to stringify objects
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
+                  <FormItem>
+                    <FormLabel>Request Body (JSON)</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder={
+                          '{\n  "name": "{{googleForm.responses.Name}}",\n  "email": "{{googleForm.respondentEmail}}"\n}'
+                        }
+                        className="min-h-[140px] font-mono text-sm"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Must be valid JSON after templates are substituted. Use{" "}
+                      <code className="text-xs">{"{{json variable}}"}</code>{" "}
+                      to paste a whole object.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
               />
             )}
-            <DialogFooter className="mt-4">
+
+            <DialogFooter>
               <Button type="submit">Save</Button>
             </DialogFooter>
           </form>

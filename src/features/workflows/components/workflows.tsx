@@ -10,15 +10,27 @@ import {
   EntityPagination,
   EntitySearch,
   ErrorView,
-  LoadingView
+  LoadingView,
 } from "@/components/entity-components";
-import { useCreateWorkflow, useRemoveWorkflow, useSuspenseWorkflows } from "../hooks/use-workflows"
-import { useUpgradeModal } from "@/hooks/use-upgrade-modal";
+import {
+  useCreateWorkflow,
+  useRemoveWorkflow,
+  useSuspenseWorkflows,
+  useUpdateWorkflowName,
+} from "../hooks/use-workflows";
 import { useRouter } from "next/navigation";
 import { useWorkflowsParams } from "../hooks/use-workflows-params";
 import { useEntitySearch } from "@/hooks/use-entity-search";
 import type { Workflow } from "@/generated/prisma";
 import { WorkflowIcon } from "lucide-react";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import { Input } from "@/components/ui/input";
 
 export const WorkflowsSearch = () => {
   const [params, setParams] = useWorkflowsParams();
@@ -46,37 +58,30 @@ export const WorkflowsList = () => {
       renderItem={(workflow) => <WorkflowItem data={workflow} />}
       emptyView={<WorkflowsEmpty />}
     />
-  )
+  );
 };
 
 export const WorkflowsHeader = ({ disabled }: { disabled?: boolean }) => {
   const router = useRouter();
   const createWorkflow = useCreateWorkflow();
-  const { handleError, modal } = useUpgradeModal();
 
   const handleCreate = () => {
     createWorkflow.mutate(undefined, {
       onSuccess: (data) => {
         router.push(`/workflows/${data.id}`);
       },
-      onError: (error) => {
-        handleError(error);
-      },
     });
-  }
+  };
 
   return (
-    <>
-      {modal}
-      <EntityHeader
-        title="Workflows"
-        description="Create and manage your workflows"
-        onNew={handleCreate}
-        newButtonLabel="New workflow"
-        disabled={disabled}
-        isCreating={createWorkflow.isPending}
-      />
-    </>
+    <EntityHeader
+      title="Workflows"
+      description="Create and manage your workflows"
+      onNew={handleCreate}
+      newButtonLabel="New workflow"
+      disabled={disabled}
+      isCreating={createWorkflow.isPending}
+    />
   );
 };
 
@@ -95,7 +100,7 @@ export const WorkflowsPagination = () => {
 };
 
 export const WorkflowsContainer = ({
-  children
+  children,
 }: {
   children: React.ReactNode;
 }) => {
@@ -121,45 +126,132 @@ export const WorkflowsError = () => {
 export const WorkflowsEmpty = () => {
   const router = useRouter();
   const createWorkflow = useCreateWorkflow();
-  const { handleError, modal } = useUpgradeModal();
 
   const handleCreate = () => {
     createWorkflow.mutate(undefined, {
-      onError: (error) => {
-        handleError(error);
-      },
       onSuccess: (data) => {
         router.push(`/workflows/${data.id}`);
-      }
+      },
     });
   };
 
   return (
-    <>
-      {modal}
-      <EmptyView
-        onNew={handleCreate}
-        message="You haven't created any workflows yet. Get started by creating your first workflow"
-      />
-    </>
+    <EmptyView
+      onNew={handleCreate}
+      message="You haven't created any workflows yet. Get started by creating your first workflow"
+    />
   );
 };
 
-export const WorkflowItem = ({
-  data,
-}: {
-  data: Workflow
-}) => {
+/** Imperative handle exposed by InlineNameEditor so the dropdown can start editing. */
+export interface InlineNameEditorHandle {
+  startEditing: () => void;
+}
+
+interface InlineNameEditorProps {
+  workflow: Workflow;
+}
+
+/**
+ * Displays a workflow's name. Clicking the three-dot menu → Rename calls
+ * `startEditing()` via the exposed ref, which swaps the label for an input.
+ * Enter to save, Escape to cancel, blur to save.
+ */
+const InlineNameEditor = forwardRef<
+  InlineNameEditorHandle,
+  InlineNameEditorProps
+>(({ workflow }, ref) => {
+  const updateName = useUpdateWorkflowName();
+  const [isEditing, setIsEditing] = useState(false);
+  const [name, setName] = useState(workflow.name);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    startEditing: () => setIsEditing(true),
+  }));
+
+  // Keep local state in sync when the workflow name changes externally
+  useEffect(() => {
+    setName(workflow.name);
+  }, [workflow.name]);
+
+  useEffect(() => {
+    if (isEditing && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, [isEditing]);
+
+  const commit = async () => {
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === workflow.name) {
+      setName(workflow.name);
+      setIsEditing(false);
+      return;
+    }
+    try {
+      await updateName.mutateAsync({ id: workflow.id, name: trimmed });
+    } catch {
+      setName(workflow.name);
+    } finally {
+      setIsEditing(false);
+    }
+  };
+
+  const cancel = () => {
+    setName(workflow.name);
+    setIsEditing(false);
+  };
+
+  const stopClickFromBubbling = (e: React.MouseEvent) => {
+    // The parent card is a <Link>; don't navigate when interacting with the input.
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  if (isEditing) {
+    return (
+      <Input
+        ref={inputRef}
+        value={name}
+        disabled={updateName.isPending}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={commit}
+        onClick={stopClickFromBubbling}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            void commit();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            cancel();
+          }
+        }}
+        className="h-7 px-2 text-base font-medium"
+      />
+    );
+  }
+
+  return <span className="truncate">{workflow.name}</span>;
+});
+InlineNameEditor.displayName = "InlineNameEditor";
+
+export const WorkflowItem = ({ data }: { data: Workflow }) => {
   const removeWorkflow = useRemoveWorkflow();
+  const editorRef = useRef<InlineNameEditorHandle>(null);
 
   const handleRemove = () => {
     removeWorkflow.mutate({ id: data.id });
-  }
+  };
+
+  const handleRename = () => {
+    editorRef.current?.startEditing();
+  };
 
   return (
     <EntityItem
       href={`/workflows/${data.id}`}
-      title={data.name}
+      title={<InlineNameEditor ref={editorRef} workflow={data} />}
       subtitle={
         <>
           Updated {formatDistanceToNow(data.updatedAt, { addSuffix: true })}{" "}
@@ -172,8 +264,9 @@ export const WorkflowItem = ({
           <WorkflowIcon className="size-5 text-muted-foreground" />
         </div>
       }
+      onRename={handleRename}
       onRemove={handleRemove}
       isRemoving={removeWorkflow.isPending}
     />
-  )
-}
+  );
+};

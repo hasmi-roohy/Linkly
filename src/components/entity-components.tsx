@@ -1,4 +1,4 @@
-import { AlertTriangleIcon, Loader2Icon, MoreVerticalIcon, PackageOpenIcon, PlusIcon, SearchIcon, TrashIcon } from "lucide-react";
+import { AlertTriangleIcon, Loader2Icon, MoreVerticalIcon, PackageOpenIcon, PencilIcon, PlusIcon, SearchIcon, TrashIcon } from "lucide-react";
 import { Button } from "./ui/button";
 import Link from "next/link";
 import { Input } from "./ui/input";
@@ -279,11 +279,12 @@ export function EntityList<T>({
 
 interface EntityItemProps {
   href: string;
-  title: string;
+  title: React.ReactNode;
   subtitle?: React.ReactNode;
   image?: React.ReactNode;
   actions?: React.ReactNode;
   onRemove?: () => void | Promise<void>;
+  onRename?: () => void;
   isRemoving?: boolean;
   className?: string;
 };
@@ -295,6 +296,7 @@ export const EntityItem = ({
   image,
   actions,
   onRemove,
+  onRename,
   isRemoving,
   className,
 }: EntityItemProps) => {
@@ -309,7 +311,15 @@ export const EntityItem = ({
     if (onRemove) {
       await onRemove();
     }
-  }
+  };
+
+  const handleRename = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onRename?.();
+  };
+
+  const hasMenu = !!onRemove || !!onRename;
 
   return (
     <Link href={href} prefetch>
@@ -321,9 +331,9 @@ export const EntityItem = ({
         )}
       >
         <CardContent className="flex flex-row items-center justify-between p-0">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             {image}
-            <div>
+            <div className="min-w-0">
               <CardTitle className="text-base font-medium">
                 {title}
               </CardTitle>
@@ -334,16 +344,19 @@ export const EntityItem = ({
               )}
             </div>
           </div>
-          {(actions || onRemove) && (
+          {(actions || hasMenu) && (
             <div className="flex gap-x-4 items-center">
               {actions}
-              {onRemove && (
+              {hasMenu && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       size="icon"
                       variant="ghost"
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                      }}
                     >
                       <MoreVerticalIcon className="size-4" />
                     </Button>
@@ -352,10 +365,18 @@ export const EntityItem = ({
                     align="end"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <DropdownMenuItem onClick={handleRemove}>
-                      <TrashIcon className="size-4" />
-                      Delete
-                    </DropdownMenuItem>
+                    {onRename && (
+                      <DropdownMenuItem onClick={handleRename}>
+                        <PencilIcon className="size-4" />
+                        Rename
+                      </DropdownMenuItem>
+                    )}
+                    {onRemove && (
+                      <DropdownMenuItem onClick={handleRemove}>
+                        <TrashIcon className="size-4" />
+                        Delete
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
@@ -364,5 +385,5 @@ export const EntityItem = ({
         </CardContent>
       </Card>
     </Link>
-  )
+  );
 };

@@ -34,13 +34,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import Image from "next/image";
+import Link from "next/link";
 
 const formSchema = z.object({
   variableName: z
     .string()
     .min(1, { message: "Variable name is required" })
     .regex(/^[A-Za-z_$][A-Za-z0-9_$]*$/, {
-      message: "Variable name must start with a letter or underscore and container only letters, numbers, and underscores",
+      message:
+        "Variable name must start with a letter or underscore and contain only letters, numbers, and underscores",
     }),
   credentialId: z.string().min(1, "Credential is required"),
   systemPrompt: z.string().optional(),
@@ -54,7 +56,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: z.infer<typeof formSchema>) => void;
   defaultValues?: Partial<AnthropicFormValues>;
-};
+}
 
 export const AnthropicDialog = ({
   open,
@@ -62,10 +64,8 @@ export const AnthropicDialog = ({
   onSubmit,
   defaultValues = {},
 }: Props) => {
-  const {
-    data: credentials,
-    isLoading: isLoadingCredentials,
-  } = useCredentialsByType(CredentialType.ANTHROPIC);
+  const { data: credentials, isLoading: isLoadingCredentials } =
+    useCredentialsByType(CredentialType.ANTHROPIC);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -77,7 +77,6 @@ export const AnthropicDialog = ({
     },
   });
 
-  // Reset form values when dialog opens with new defaults
   useEffect(() => {
     if (open) {
       form.reset({
@@ -89,7 +88,8 @@ export const AnthropicDialog = ({
     }
   }, [open, defaultValues, form]);
 
-  const watchVariableName = form.watch("variableName") || "myAnthropic";
+  const watchVariableName = form.watch("variableName") || "myClaude";
+  const hasCredentials = (credentials?.length ?? 0) > 0;
 
   const handleSubmit = (values: z.infer<typeof formSchema>) => {
     onSubmit(values);
@@ -98,17 +98,48 @@ export const AnthropicDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Anthropic Configuration</DialogTitle>
           <DialogDescription>
-            Configure the AI model and prompts for this node.
+            Call Anthropic's Claude model and store the response for downstream
+            nodes.
           </DialogDescription>
         </DialogHeader>
+
+        <div className="rounded-md border border-muted bg-muted/30 p-4 text-sm space-y-2">
+          <p className="font-medium">Setup</p>
+          <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+            <li>
+              Get an API key from{" "}
+              <a
+                href="https://console.anthropic.com/settings/keys"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                console.anthropic.com
+              </a>
+              .
+            </li>
+            <li>
+              In Linkly, go to{" "}
+              <Link href="/credentials/new" className="underline">
+                Credentials
+              </Link>{" "}
+              and save the key with type <b>ANTHROPIC</b>.
+            </li>
+            <li>Select that credential below.</li>
+          </ol>
+          <p className="text-muted-foreground text-xs pt-1">
+            Model: <code className="text-xs">claude-sonnet-4-5</code>
+          </p>
+        </div>
+
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
-            className="space-y-8 mt-4"
+            className="space-y-6 mt-4"
           >
             <FormField
               control={form.control}
@@ -117,14 +148,11 @@ export const AnthropicDialog = ({
                 <FormItem>
                   <FormLabel>Variable Name</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder="myAnthropic"
-                      {...field}
-                    />
+                    <Input placeholder="myClaude" {...field} />
                   </FormControl>
                   <FormDescription>
-                    Use this name to reference the result in other nodes:{" "}
-                    {`{{${watchVariableName}.text}}`}
+                    Reference the response in downstream nodes as{" "}
+                    <code className="text-xs">{`{{${watchVariableName}.text}}`}</code>.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -140,22 +168,24 @@ export const AnthropicDialog = ({
                   <Select
                     onValueChange={field.onChange}
                     defaultValue={field.value}
-                    disabled={
-                      isLoadingCredentials
-                      || !credentials?.length
-                    }
+                    disabled={isLoadingCredentials || !hasCredentials}
                   >
                     <FormControl>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select a credential" />
+                        <SelectValue
+                          placeholder={
+                            isLoadingCredentials
+                              ? "Loading..."
+                              : hasCredentials
+                                ? "Select a credential"
+                                : "No Anthropic credentials found"
+                          }
+                        />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
                       {credentials?.map((credential) => (
-                        <SelectItem
-                          key={credential.id}
-                          value={credential.id}
-                        >
+                        <SelectItem key={credential.id} value={credential.id}>
                           <div className="flex items-center gap-2">
                             <Image
                               src="/logos/anthropic.svg"
@@ -169,6 +199,19 @@ export const AnthropicDialog = ({
                       ))}
                     </SelectContent>
                   </Select>
+                  <FormDescription>
+                    {hasCredentials ? (
+                      "Pick which saved API key to use for this node."
+                    ) : (
+                      <>
+                        No Anthropic credentials yet.{" "}
+                        <Link href="/credentials/new" className="underline">
+                          Add one
+                        </Link>
+                        .
+                      </>
+                    )}
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -178,43 +221,52 @@ export const AnthropicDialog = ({
               control={form.control}
               name="systemPrompt"
               render={({ field }) => (
-              <FormItem>
-                <FormLabel>System Prompt (Optional)</FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder="You are a helpful assistant."
-                    className="min-h-[80px] font-mono text-sm"
-                    {...field}
-                  />
-                </FormControl>
+                <FormItem>
+                  <FormLabel>
+                    System Prompt{" "}
+                    <span className="text-muted-foreground">(optional)</span>
+                  </FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="You are a helpful assistant."
+                      className="min-h-[80px] font-mono text-sm"
+                      {...field}
+                    />
+                  </FormControl>
                   <FormDescription>
-                    Sets the behavior of the assistant. Use {"{{variables}}"} for simple values or {"{{json variable}}"} to stringify objects
+                    Sets the model's behavior. Defaults to "You are a helpful
+                    assistant." if empty.
                   </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
+                  <FormMessage />
+                </FormItem>
+              )}
             />
+
             <FormField
               control={form.control}
               name="userPrompt"
               render={({ field }) => (
-              <FormItem>
-                <FormLabel>User Prompt</FormLabel>
-                <FormControl>
-                  <Textarea
-                     placeholder="Summarize this text: {{json httpResponse.data}}"
-                    className="min-h-[120px] font-mono text-sm"
-                    {...field}
-                  />
-                </FormControl>
+                <FormItem>
+                  <FormLabel>User Prompt</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Summarize this in one sentence: {{json googleForm.responses}}"
+                      className="min-h-[120px] font-mono text-sm"
+                      {...field}
+                    />
+                  </FormControl>
                   <FormDescription>
-                    The prompt to send to the AI. Use {"{{variables}}"} for simple values or {"{{json variable}}"} to stringify objects
+                    Use <code className="text-xs">{"{{variable}}"}</code> for
+                    values from upstream nodes, or{" "}
+                    <code className="text-xs">{"{{json variable}}"}</code> to
+                    inline a whole object as JSON.
                   </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-            <DialogFooter className="mt-4">
+
+            <DialogFooter>
               <Button type="submit">Save</Button>
             </DialogFooter>
           </form>

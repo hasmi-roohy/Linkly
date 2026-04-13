@@ -30,14 +30,20 @@ const formSchema = z.object({
     .string()
     .min(1, { message: "Variable name is required" })
     .regex(/^[A-Za-z_$][A-Za-z0-9_$]*$/, {
-      message: "Variable name must start with a letter or underscore and container only letters, numbers, and underscores",
+      message:
+        "Variable name must start with a letter or underscore and contain only letters, numbers, and underscores",
     }),
   username: z.string().optional(),
   content: z
     .string()
     .min(1, "Message content is required")
     .max(2000, "Discord messages cannot exceed 2000 characters"),
-  webhookUrl: z.string().min(1, "Webhook URL is required"),
+  webhookUrl: z
+    .string()
+    .min(1, "Webhook URL is required")
+    .regex(/^https:\/\/discord\.com\/api\/webhooks\//, {
+      message: "Must be a Discord webhook URL (starts with https://discord.com/api/webhooks/)",
+    }),
 });
 
 export type DiscordFormValues = z.infer<typeof formSchema>;
@@ -47,7 +53,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: z.infer<typeof formSchema>) => void;
   defaultValues?: Partial<DiscordFormValues>;
-};
+}
 
 export const DiscordDialog = ({
   open,
@@ -65,7 +71,6 @@ export const DiscordDialog = ({
     },
   });
 
-  // Reset form values when dialog opens with new defaults
   useEffect(() => {
     if (open) {
       form.reset({
@@ -86,17 +91,33 @@ export const DiscordDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Discord Configuration</DialogTitle>
           <DialogDescription>
-            Configure the Discord webhook settings for this node.
+            Send a message to a Discord channel via a webhook.
           </DialogDescription>
         </DialogHeader>
+
+        {/* Setup instructions */}
+        <div className="rounded-md border border-muted bg-muted/30 p-4 text-sm space-y-2">
+          <p className="font-medium">How to get a Discord Webhook URL</p>
+          <ol className="list-decimal list-inside space-y-1 text-muted-foreground">
+            <li>Open the Discord channel where you want messages to appear.</li>
+            <li>Click the gear icon next to the channel name → <b>Edit Channel</b>.</li>
+            <li>Go to <b>Integrations</b> → <b>Webhooks</b> → <b>New Webhook</b>.</li>
+            <li>
+              Click <b>Copy Webhook URL</b> — it starts with{" "}
+              <code className="text-xs">https://discord.com/api/webhooks/</code>.
+            </li>
+            <li>Paste it below.</li>
+          </ol>
+        </div>
+
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleSubmit)}
-            className="space-y-8 mt-4"
+            className="space-y-6 mt-4"
           >
             <FormField
               control={form.control}
@@ -105,14 +126,11 @@ export const DiscordDialog = ({
                 <FormItem>
                   <FormLabel>Variable Name</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder="myDiscord"
-                      {...field}
-                    />
+                    <Input placeholder="myDiscord" {...field} />
                   </FormControl>
                   <FormDescription>
-                    Use this name to reference the result in other nodes:{" "}
-                    {`{{${watchVariableName}.text}}`}
+                    Downstream nodes can reference the sent message with{" "}
+                    <code className="text-xs">{`{{${watchVariableName}.messageContent}}`}</code>.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -132,7 +150,7 @@ export const DiscordDialog = ({
                     />
                   </FormControl>
                   <FormDescription>
-                    Get this from Discord: Channel Settings → Integrations → Webhooks
+                    The webhook URL you copied in step 4 above.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -143,43 +161,45 @@ export const DiscordDialog = ({
               control={form.control}
               name="content"
               render={({ field }) => (
-              <FormItem>
-                <FormLabel>Message Content</FormLabel>
-                <FormControl>
-                  <Textarea
-                    placeholder="Summary: {{myGemini.text}}"
-                    className="min-h-[80px] font-mono text-sm"
-                    {...field}
-                  />
-                </FormControl>
-                  <FormDescription>
-                    The message to send. Use {"{{variables}}"} for simple values
-                    or {"{{json variable}}"} to stringify objects
-                  </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-            />
-            <FormField
-              control={form.control}
-              name="username"
-              render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Bot Username (Optional)</FormLabel>
+                  <FormLabel>Message Content</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder="Workflow Bot"
+                    <Textarea
+                      placeholder="Hello from Linkly! Summary: {{myGemini.text}}"
+                      className="min-h-[100px] font-mono text-sm"
                       {...field}
                     />
                   </FormControl>
                   <FormDescription>
-                    Override the webhook's default username
+                    Max 2000 characters. Use{" "}
+                    <code className="text-xs">{"{{variable}}"}</code> to insert
+                    values from upstream nodes, or{" "}
+                    <code className="text-xs">{"{{json variable}}"}</code> to
+                    paste a whole object as JSON.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
             />
-            <DialogFooter className="mt-4">
+
+            <FormField
+              control={form.control}
+              name="username"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Bot Username <span className="text-muted-foreground">(optional)</span></FormLabel>
+                  <FormControl>
+                    <Input placeholder="Workflow Bot" {...field} />
+                  </FormControl>
+                  <FormDescription>
+                    Override the webhook's default display name. Leave blank to use the default.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <DialogFooter>
               <Button type="submit">Save</Button>
             </DialogFooter>
           </form>

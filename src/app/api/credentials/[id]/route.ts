@@ -1,0 +1,61 @@
+import { NextRequest } from "next/server";
+import prisma from "@/lib/db";
+import { CredentialType } from "@/generated/prisma";
+import { encrypt } from "@/lib/encryption";
+import {
+  getSessionUser,
+  unauthorized,
+  handle,
+  badRequest,
+} from "@/lib/api-utils";
+
+const VALID_TYPES = new Set(Object.values(CredentialType));
+
+type RouteContext = { params: Promise<{ id: string }> };
+
+export async function GET(_req: NextRequest, { params }: RouteContext) {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+
+  const { id } = await params;
+
+  return handle(() =>
+    prisma.credential.findUniqueOrThrow({
+      where: { id, userId: user.id },
+    }),
+  );
+}
+
+export async function PATCH(req: NextRequest, { params }: RouteContext) {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+
+  const { id } = await params;
+  const body = await req.json().catch(() => null);
+  if (!body) return badRequest("Invalid JSON body");
+
+  const { name, type, value } = body;
+  if (!name || typeof name !== "string") return badRequest("Name is required");
+  if (!value || typeof value !== "string") return badRequest("Value is required");
+  if (!VALID_TYPES.has(type)) return badRequest(`Invalid type: ${type}`);
+
+  return handle(() =>
+    prisma.credential.update({
+      where: { id, userId: user.id },
+      data: { name, type, value: encrypt(value) },
+    }),
+  );
+}
+
+export async function DELETE(_req: NextRequest, { params }: RouteContext) {
+  const user = await getSessionUser();
+  if (!user) return unauthorized();
+
+  const { id } = await params;
+
+  return handle(() =>
+    prisma.credential.delete({
+      where: { id, userId: user.id },
+    }),
+  );
+}

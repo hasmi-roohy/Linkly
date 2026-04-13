@@ -1,98 +1,134 @@
-import { useTRPC } from "@/trpc/client"
-import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+"use client";
+
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useCredentialsParams } from "./use-credentials-params";
+import { fetchJson } from "@/lib/fetch-json";
+import type { Credential as PrismaCredential } from "@/generated/prisma";
 import { CredentialType } from "@/generated/prisma";
 
-/**
- * Hook to fetch all credentials using suspense
- */
-export const useSuspenseCredentials = () => {
-  const trpc = useTRPC();
-  const [params] = useCredentialsParams();
-
-  return useSuspenseQuery(trpc.credentials.getMany.queryOptions(params));
+type CredentialsParams = {
+  page: number;
+  pageSize: number;
+  search: string;
 };
 
-/**
- * Hook to create a new credentials
- */
+export type Credential = PrismaCredential;
+
+type CredentialsPage = {
+  items: Credential[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+};
+
+const buildListUrl = (params: CredentialsParams) => {
+  const qs = new URLSearchParams({
+    page: String(params.page),
+    pageSize: String(params.pageSize),
+    search: params.search,
+  });
+  return `/api/credentials?${qs.toString()}`;
+};
+
+/** List credentials (paginated) */
+export const useSuspenseCredentials = () => {
+  const [params] = useCredentialsParams();
+  return useSuspenseQuery({
+    queryKey: ["credentials", params],
+    queryFn: () => fetchJson<CredentialsPage>(buildListUrl(params)),
+  });
+};
+
+/** Create a new credential */
 export const useCreateCredential = () => {
   const queryClient = useQueryClient();
-  const trpc = useTRPC();
-
-  return useMutation(
-    trpc.credentials.create.mutationOptions({
-      onSuccess: (data) => {
-        toast.success(`Credential "${data.name}" created`);
-        queryClient.invalidateQueries(
-          trpc.credentials.getMany.queryOptions({}),
-        );
-      },
-      onError: (error) => {
-        toast.error(`Failed to create credential: ${error.message}`);
-      },
-    }),
-  );
+  return useMutation({
+    mutationFn: (vars: { name: string; type: CredentialType; value: string }) =>
+      fetchJson<Credential>("/api/credentials", {
+        method: "POST",
+        body: JSON.stringify(vars),
+      }),
+    onSuccess: (data) => {
+      toast.success(`Credential "${data.name}" created`);
+      queryClient.invalidateQueries({ queryKey: ["credentials"] });
+      queryClient.invalidateQueries({ queryKey: ["credentials-by-type"] });
+    },
+    onError: (error: Error) => {
+      toast.error(`Failed to create credential: ${error.message}`);
+    },
+  });
 };
 
-/**
- * Hook to remove a credential
- */
+/** Delete a credential */
 export const useRemoveCredential = () => {
-  const trpc = useTRPC();
   const queryClient = useQueryClient();
-
-  return useMutation(
-    trpc.credentials.remove.mutationOptions({
-      onSuccess: (data) => {
-        toast.success(`Credential "${data.name}" removed`);
-        queryClient.invalidateQueries(trpc.credentials.getMany.queryOptions({}));
-        queryClient.invalidateQueries(
-          trpc.credentials.getOne.queryFilter({ id: data.id }),
-        );
-      }
-    })
-  )
-}
-
-/**
- * Hook to fetch a single credential using suspense
- */
-export const useSuspenseCredential = (id: string) => {
-  const trpc = useTRPC();
-  return useSuspenseQuery(trpc.credentials.getOne.queryOptions({ id }));
+  return useMutation({
+    mutationFn: (vars: { id: string }) =>
+      fetchJson<Credential>(`/api/credentials/${vars.id}`, { method: "DELETE" }),
+    onSuccess: (data) => {
+      toast.success(`Credential "${data.name}" removed`);
+      queryClient.invalidateQueries({ queryKey: ["credentials"] });
+      queryClient.invalidateQueries({ queryKey: ["credential", data.id] });
+      queryClient.invalidateQueries({ queryKey: ["credentials-by-type"] });
+    },
+    onError: (error: Error) => {
+      toast.error(`Failed to remove credential: ${error.message}`);
+    },
+  });
 };
 
-/**
- * Hook to update a credential
- */
+/** Fetch a single credential */
+export const useSuspenseCredential = (id: string) => {
+  return useSuspenseQuery({
+    queryKey: ["credential", id],
+    queryFn: () => fetchJson<Credential>(`/api/credentials/${id}`),
+  });
+};
+
+/** Update a credential */
 export const useUpdateCredential = () => {
   const queryClient = useQueryClient();
-  const trpc = useTRPC();
-
-  return useMutation(
-    trpc.credentials.update.mutationOptions({
-      onSuccess: (data) => {
-        toast.success(`Credential "${data.name}" saved`);
-        queryClient.invalidateQueries(
-          trpc.credentials.getMany.queryOptions({}),
-        );
-        queryClient.invalidateQueries(
-          trpc.credentials.getOne.queryOptions({ id: data.id }),
-        );
-      },
-      onError: (error) => {
-        toast.error(`Failed to save credential: ${error.message}`);
-      },
-    }),
-  );
+  return useMutation({
+    mutationFn: (vars: {
+      id: string;
+      name: string;
+      type: CredentialType;
+      value: string;
+    }) =>
+      fetchJson<Credential>(`/api/credentials/${vars.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: vars.name,
+          type: vars.type,
+          value: vars.value,
+        }),
+      }),
+    onSuccess: (data) => {
+      toast.success(`Credential "${data.name}" saved`);
+      queryClient.invalidateQueries({ queryKey: ["credentials"] });
+      queryClient.invalidateQueries({ queryKey: ["credential", data.id] });
+      queryClient.invalidateQueries({ queryKey: ["credentials-by-type"] });
+    },
+    onError: (error: Error) => {
+      toast.error(`Failed to save credential: ${error.message}`);
+    },
+  });
 };
 
-/**
- * Hook to fetch credentials by type
- */
+/** Fetch credentials filtered by type (used in AI node dialogs) */
 export const useCredentialsByType = (type: CredentialType) => {
-  const trpc = useTRPC();
-  return useQuery(trpc.credentials.getByType.queryOptions({ type }));
+  return useQuery({
+    queryKey: ["credentials-by-type", type],
+    queryFn: () =>
+      fetchJson<Credential[]>(`/api/credentials?type=${type}`),
+  });
 };

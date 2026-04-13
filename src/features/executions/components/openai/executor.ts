@@ -106,7 +106,7 @@ export const openAiExecutor: NodeExecutor<OpenAiData> = async ({
       "openai-generate-text",
       generateText,
       {
-        model: openai("gpt-4"),
+        model: openai("gpt-4o-mini"),
         system: systemPrompt,
         prompt: userPrompt,
         experimental_telemetry: {
