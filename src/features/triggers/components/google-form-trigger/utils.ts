@@ -1,4 +1,4 @@
-export const generateGoogleFormScript = (webhookUrl: string) => `/**
+export const generateGoogleFormScript = (webhookUrl: string, secret: string) => `/**
  * Linkly — Google Form webhook.
  * Works whether the script is attached to the Form or to the response Spreadsheet.
  *
@@ -14,7 +14,7 @@ export const generateGoogleFormScript = (webhookUrl: string) => `/**
  * Do NOT click "Run" in the editor — it has no event data and will throw.
  */
 function onFormSubmit(e) {
-  var WEBHOOK_URL = '${webhookUrl}';
+  var WEBHOOK_URL = ${JSON.stringify(webhookUrl)};
 
   if (!e) {
     Logger.log('No event object. This script must be triggered by a real form submission, not by "Run" in the editor.');
@@ -70,6 +70,7 @@ function onFormSubmit(e) {
   var options = {
     method: 'post',
     contentType: 'application/json',
+    headers: { 'x-linkly-webhook-secret': ${JSON.stringify(secret)} },
     payload: JSON.stringify(payload),
     muteHttpExceptions: true
   };
