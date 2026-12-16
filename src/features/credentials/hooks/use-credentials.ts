@@ -18,7 +18,7 @@ type CredentialsParams = {
   search: string;
 };
 
-export type Credential = PrismaCredential;
+export type Credential = Omit<PrismaCredential, "value">;
 
 type CredentialsPage = {
   items: Credential[];
@@ -102,7 +102,7 @@ export const useUpdateCredential = () => {
       id: string;
       name: string;
       type: CredentialType;
-      value: string;
+      value?: string;
     }) =>
       fetchJson<Credential>(`/api/credentials/${vars.id}`, {
         method: "PATCH",
