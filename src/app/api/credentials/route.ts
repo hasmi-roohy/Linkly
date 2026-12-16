@@ -28,6 +28,7 @@ export async function GET(req: NextRequest) {
       return prisma.credential.findMany({
         where: { type: typeParam as CredentialType, userId: user.id },
         orderBy: { updatedAt: "desc" },
+        omit: { value: true },
       });
     }
 
@@ -42,6 +43,7 @@ export async function GET(req: NextRequest) {
           name: { contains: search, mode: "insensitive" },
         },
         orderBy: { updatedAt: "desc" },
+        omit: { value: true },
       }),
       prisma.credential.count({
         where: {
@@ -84,6 +86,7 @@ export async function POST(req: NextRequest) {
         type,
         value: encrypt(value),
       },
+      omit: { value: true },
     }),
   );
 }

@@ -3,6 +3,7 @@
 import { getSubscriptionToken, type Realtime } from "@inngest/realtime";
 import { stripeTriggerChannel } from "@/inngest/channels/stripe-trigger";
 import { inngest } from "@/inngest/client";
+import { getSessionUser } from "@/lib/api-utils";
 
 export type StripeTriggerToken = Realtime.Token<
   typeof stripeTriggerChannel,
@@ -10,6 +11,7 @@ export type StripeTriggerToken = Realtime.Token<
 >;
 
 export async function fetchStripeTriggerRealtimeToken(): Promise<StripeTriggerToken | null> {
+  if (!(await getSessionUser())) return null;
   try {
     const token = await getSubscriptionToken(inngest, {
       channel: stripeTriggerChannel(),

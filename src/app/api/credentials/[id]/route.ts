@@ -22,6 +22,7 @@ export async function GET(_req: NextRequest, { params }: RouteContext) {
   return handle(() =>
     prisma.credential.findUniqueOrThrow({
       where: { id, userId: user.id },
+      omit: { value: true },
     }),
   );
 }
@@ -36,13 +37,20 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
 
   const { name, type, value } = body;
   if (!name || typeof name !== "string") return badRequest("Name is required");
-  if (!value || typeof value !== "string") return badRequest("Value is required");
+  if (value !== undefined && (typeof value !== "string" || value.trim().length === 0)) {
+    return badRequest("API key must not be empty");
+  }
   if (!VALID_TYPES.has(type)) return badRequest(`Invalid type: ${type}`);
 
   return handle(() =>
     prisma.credential.update({
       where: { id, userId: user.id },
-      data: { name, type, value: encrypt(value) },
+      data: {
+        name,
+        type,
+        ...(value === undefined ? {} : { value: encrypt(value) }),
+      },
+      omit: { value: true },
     }),
   );
 }
@@ -56,6 +64,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteContext) {
   return handle(() =>
     prisma.credential.delete({
       where: { id, userId: user.id },
+      omit: { value: true },
     }),
   );
 }
