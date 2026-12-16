@@ -78,7 +78,7 @@ export const slackExecutor: NodeExecutor<SlackData> = async ({
   try {
     console.log("[Linkly][Slack] Sending webhook to Slack");
 
-    const result = await step.run("slack-webhook", async () => {
+    const result = await step.run(`slack-webhook-${nodeId}`, async () => {
       await ky.post(data.webhookUrl!, {
         json: {
           text: content, // Slack Incoming Webhooks require "text", not "content"
