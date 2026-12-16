@@ -82,7 +82,7 @@ export const discordExecutor: NodeExecutor<DiscordData> = async ({
   try {
     console.log("[Linkly][Discord] Sending webhook to Discord");
 
-    const result = await step.run("discord-webhook", async () => {
+    const result = await step.run(`discord-webhook-${nodeId}`, async () => {
       await ky.post(data.webhookUrl!, {
         json: {
           content: content.slice(0, 2000), // Discord's max message length
