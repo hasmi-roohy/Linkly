@@ -135,7 +135,8 @@ export function NodeSelector({
       };
 
       if (hasInitialTrigger) {
-        return [newNode];
+        // Replace only the placeholder, not the rest of the workflow.
+        return [...nodes.filter((node) => node.type !== NodeType.INITIAL), newNode];
       }
 
       return [...nodes, newNode];
