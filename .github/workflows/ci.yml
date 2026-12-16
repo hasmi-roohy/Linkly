@@ -23,4 +23,5 @@ jobs:
       - run: npx prisma generate
       - run: npx prisma validate
       - run: npx tsc --noEmit
+      - run: npm test
       - run: npm run build
