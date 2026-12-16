@@ -4,6 +4,7 @@ import {
   ExecutionsLoading,
 } from "@/features/executions/components/executions";
 import { requireAuth } from "@/lib/auth-utils";
+import { ClientOnly } from "@/components/client-only";
 import { Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
@@ -16,6 +17,7 @@ const Page = async ({ params }: PageProps) => {
   const { executionId } = await params;
 
   return (
+    <ClientOnly fallback={<ExecutionsLoading />}>
     <div className="p-4 md:px-10 md:py-6 h-full">
       <div className="mx-auto max-w-screen-md w-full flex flex-col gap-y-8 h-full">
         <ErrorBoundary fallback={<ExecutionsError />}>
@@ -25,6 +27,7 @@ const Page = async ({ params }: PageProps) => {
         </ErrorBoundary>
       </div>
     </div>
+    </ClientOnly>
   );
 };
 
