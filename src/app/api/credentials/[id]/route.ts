@@ -64,6 +64,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteContext) {
   return handle(() =>
     prisma.credential.delete({
       where: { id, userId: user.id },
+      omit: { value: true },
     }),
   );
 }
