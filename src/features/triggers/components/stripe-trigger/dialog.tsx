@@ -96,7 +96,8 @@ export const StripeTriggerDialog = ({ open, onOpenChange }: Props) => {
                 Select the events you want to listen for (e.g.{" "}
                 <code className="text-xs">payment_intent.succeeded</code>).
               </li>
-              <li>Save.</li>
+              <li>Save the endpoint, then reveal its signing secret (starts with <code className="text-xs">whsec_</code>).</li>
+              <li>Set <code className="text-xs">STRIPE_WEBHOOK_SECRET</code> in Linkly\u0027s server environment to that exact signing secret, then restart the server. One shared secret is currently supported for this installation.</li>
             </ol>
           </div>
 
