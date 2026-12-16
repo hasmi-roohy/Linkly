@@ -1,3 +1,4 @@
+import { validateHttpFields } from "./validate-http-fields";
 import Handlebars from "handlebars";
 import { decode } from "html-entities";
 import { NonRetriableError } from "inngest";
@@ -72,14 +73,13 @@ export const discordExecutor: NodeExecutor<DiscordData> = async ({
     throw new NonRetriableError("Discord node: Message content is required");
   }
 
-  // --- Template & decode ---
-  const rawContent = Handlebars.compile(data.content)(context);
-  const content = decode(rawContent);
-  const username = data.username
-    ? decode(Handlebars.compile(data.username)(context))
-    : undefined;
-
   try {
+    validateHttpFields(data.content, context);
+    const content = decode(Handlebars.compile(data.content)(context));
+    const username = data.username
+      ? decode(Handlebars.compile(data.username)(context))
+      : undefined;
+
     console.log("[Linkly][Discord] Sending webhook to Discord");
 
     const result = await step.run(`discord-webhook-${nodeId}`, async () => {

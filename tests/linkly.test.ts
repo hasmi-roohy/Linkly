@@ -1,3 +1,4 @@
+import { validateHttpFields } from "../src/features/executions/components/discord/validate-http-fields";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
@@ -58,4 +59,16 @@ test("manual run sends nothing and webhook errors fail the execution", () => {
   assert.throws(() => submit(event, 502), /HTTP 502/);
   assert.throws(() => submit(event, 200, '{"success":false}'), /did not confirm/);
   assert.throws(() => submit(event, 200, "<html>"));
+});
+
+
+test("Discord detects missing HTTP variables before sending a blank message", () => {
+  const context = { userData: { httpResponse: { data: { name: "Sample", count: 0 } } } };
+  validateHttpFields("{{userData.httpResponse.data.name}} {{userData.httpResponse.data.count}}", context);
+  assert.throws(() => validateHttpFields("{{userdata.httpResponse.data.name}}", context), /Available HTTP variables are userData/);
+  assert.throws(() => validateHttpFields("{{userData.httpResponse.data.name}}", {}), /No HTTP output/);
+  assert.throws(() => validateHttpFields("{{userData.httpResponse.data.name}}", {
+    userData: { httpResponse: { data: [{ name: "Sample" }] } },
+  }), /data.name/);
+  validateHttpFields("{{#if userData.httpResponse.data.email}}{{userData.httpResponse.data.email}}{{/if}}", context);
 });
