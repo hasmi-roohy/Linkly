@@ -1,0 +1,26 @@
+name: Linkly checks
+on:
+  push:
+    branches: [main, audit/security-runtime-hardening]
+  pull_request:
+    branches: [main]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: postgresql://linkly:linkly@localhost:5432/linkly?schema=public
+      BETTER_AUTH_SECRET: test-only-secret-which-must-not-be-used-in-production
+      BETTER_AUTH_URL: http://localhost:3000
+      ENCRYPTION_KEY: test-only-encryption-key-for-static-checks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma validate
+      - run: npx tsc --noEmit
+      - run: npm run build
