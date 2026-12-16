@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Editor, EditorLoading } from "./editor";
+import { useEffect, useState, Suspense } from "react";
+import { ErrorBoundary } from "react-error-boundary";
+import { Editor, EditorError, EditorLoading } from "./editor";
 import { EditorHeader } from "./editor-header";
 
 /**
@@ -19,11 +20,13 @@ export function EditorClient({ workflowId }: { workflowId: string }) {
   if (!mounted) return <EditorLoading />;
 
   return (
-    <>
-      <EditorHeader workflowId={workflowId} />
-      <main className="flex-1">
-        <Editor workflowId={workflowId} />
-      </main>
-    </>
+    <ErrorBoundary fallback={<EditorError />}>
+      <Suspense fallback={<EditorLoading />}>
+        <EditorHeader workflowId={workflowId} />
+        <main className="flex-1">
+          <Editor workflowId={workflowId} />
+        </main>
+      </Suspense>
+    </ErrorBoundary>
   );
 }
