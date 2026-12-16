@@ -4,6 +4,7 @@ import {
   CredentialsLoading,
 } from "@/features/credentials/components/credentials";
 import { requireAuth } from "@/lib/auth-utils";
+import { ClientOnly } from "@/components/client-only";
 import { Suspense } from "react";
 import { ErrorBoundary } from "react-error-boundary";
 
@@ -16,6 +17,7 @@ const Page = async ({ params }: PageProps) => {
   const { credentialId } = await params;
 
   return (
+    <ClientOnly fallback={<CredentialsLoading />}>
     <div className="p-4 md:px-10 md:py-6 h-full">
       <div className="mx-auto max-w-screen-md w-full flex flex-col gap-y-8 h-full">
         <ErrorBoundary fallback={<CredentialsError />}>
@@ -25,6 +27,7 @@ const Page = async ({ params }: PageProps) => {
         </ErrorBoundary>
       </div>
     </div>
+    </ClientOnly>
   );
 };
 
