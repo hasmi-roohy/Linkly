@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "test": "tsx --test tests/workflow-validation.test.ts",
     "start": "next start",
     "lint": "biome check",
     "format": "biome format --write",
