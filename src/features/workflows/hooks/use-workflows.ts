@@ -170,7 +170,7 @@ export const useExecuteWorkflow = () => {
         method: "POST",
       }),
     onSuccess: (data) => {
-      toast.success(`Workflow "${data.name}" executed`);
+      toast.success(`Workflow "${data.name}" queued for execution`);
     },
     onError: (error: Error) => {
       toast.error(`Failed to execute workflow: ${error.message}`);
