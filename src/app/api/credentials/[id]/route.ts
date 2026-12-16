@@ -10,6 +10,7 @@ import {
 } from "@/lib/api-utils";
 
 const VALID_TYPES = new Set(Object.values(CredentialType));
+const publicCredentialFields = { id: true, name: true, type: true, userId: true, createdAt: true, updatedAt: true } as const;
 
 type RouteContext = { params: Promise<{ id: string }> };
 
