@@ -1,0 +1,41 @@
+name: One-time security dependency upgrade
+on:
+  push:
+    branches: [audit/security-runtime-hardening]
+    paths:
+      - .github/workflows/upgrade-next.yml
+permissions:
+  contents: write
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://linkly:linkly@localhost:5432/linkly?schema=public
+      BETTER_AUTH_SECRET: test-only-secret-which-must-not-be-used-in-production
+      BETTER_AUTH_URL: http://localhost:3000
+      ENCRYPTION_KEY: test-only-encryption-key-for-static-checks
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+      - run: npm ci
+      - name: Regenerate package-lock for patched 15.5.x / 19.1.x dependencies
+        run: npm install --save-exact next@15.5.31 react@19.1.10 react-dom@19.1.10
+      - run: npx prisma generate
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+      - name: Commit lockfile and dependency updates if verified
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "security: upgrade patched Next.js and React with lockfile"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
