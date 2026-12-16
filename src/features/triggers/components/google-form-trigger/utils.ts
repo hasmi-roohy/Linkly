@@ -14,7 +14,7 @@ export const generateGoogleFormScript = (webhookUrl: string) => `/**
  * Do NOT click "Run" in the editor — it has no event data and will throw.
  */
 function onFormSubmit(e) {
-  var WEBHOOK_URL = '${webhookUrl}';
+  var WEBHOOK_URL = ${JSON.stringify(webhookUrl)};
 
   if (!e) {
     Logger.log('No event object. This script must be triggered by a real form submission, not by "Run" in the editor.');
@@ -74,10 +74,13 @@ function onFormSubmit(e) {
     muteHttpExceptions: true
   };
 
-  try {
-    var res = UrlFetchApp.fetch(WEBHOOK_URL, options);
-    Logger.log('Webhook sent. Status: ' + res.getResponseCode());
-  } catch (error) {
-    Logger.log('Webhook failed: ' + error);
+  var res = UrlFetchApp.fetch(WEBHOOK_URL, options);
+  var status = res.getResponseCode();
+  if (status !== 200) {
+    throw new Error('Linkly webhook failed (HTTP ' + status + '). Check the tunnel and Linkly logs.');
   }
+  if (JSON.parse(res.getContentText()).success !== true) {
+    throw new Error('Linkly did not confirm the submission.');
+  }
+  Logger.log('Linkly accepted the form submission. Check Inngest Runs for delivery.');
 }`;

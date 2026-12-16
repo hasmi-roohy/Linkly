@@ -1,7 +1,7 @@
 procs:
   next:
-    cmd: ["npm", "run", "dev"]
+    shell: "npm run dev -- --port 3000"
   inngest:
-    cmd: ["npm", "run", "inngest:dev"]
+    shell: "npm run inngest:dev"
   ngrok:
-    cmd: ["npm", "run", "ngrok:dev"]
+    shell: "npm run ngrok:dev"
