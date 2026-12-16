@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { validateWorkflowGraph } from "../src/lib/workflow-validation";
 import { validateOutboundUrl } from "../src/lib/outbound-url";
+import { validStripeSignature } from "../src/lib/stripe-signature";
+import { createHmac } from "node:crypto";
 
 const a = { id: "a", type: "MANUAL_TRIGGER", position: { x: 0, y: 0 }, data: {} };
 const b = { id: "b", type: "HTTP_REQUEST", position: { x: 100, y: 0 }, data: {} };
@@ -40,4 +42,19 @@ test("HTTP validator blocks localhost and metadata IPs", async () => {
 test("HTTP validator allows well-formed public IPv4 destinations in development", async () => {
   if (process.env.NODE_ENV === "production") return;
   assert.equal(await validateOutboundUrl("https://8.8.8.8/example"), "https://8.8.8.8/example");
+});
+
+test("Stripe signature verification accepts genuine payloads and rejects tampering", () => {
+  const secret = "whsec_example_test";
+  const body = JSON.stringify({ id: "evt_123", type: "payment_intent.succeeded" });
+  const timestamp = Math.floor(Date.now() / 1000);
+  const hash = createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
+  const header = `t=${timestamp},v1=${hash}`;
+  assert.equal(validStripeSignature(body, header, secret), true);
+  assert.equal(validStripeSignature(body + " ", header, secret), false);
+  assert.equal(validStripeSignature(body, header, "wrong_secret"), false);
+  assert.equal(validStripeSignature(body, null, secret), false);
+  const staleTime = timestamp - 601;
+  const staleHash = createHmac("sha256", secret).update(`${staleTime}.${body}`).digest("hex");
+  assert.equal(validStripeSignature(body, `t=${staleTime},v1=${staleHash}`, secret), false);
 });
