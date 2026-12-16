@@ -12,6 +12,8 @@ import {
 
 const VALID_TYPES = new Set(Object.values(CredentialType));
 
+const publicCredentialFields = { id: true, name: true, type: true, userId: true, createdAt: true, updatedAt: true } as const;
+
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) return unauthorized();
@@ -27,6 +29,7 @@ export async function GET(req: NextRequest) {
       }
       return prisma.credential.findMany({
         where: { type: typeParam as CredentialType, userId: user.id },
+        select: publicCredentialFields,
         orderBy: { updatedAt: "desc" },
         omit: { value: true },
       });
@@ -38,6 +41,7 @@ export async function GET(req: NextRequest) {
       prisma.credential.findMany({
         skip: (page - 1) * pageSize,
         take: pageSize,
+        select: publicCredentialFields,
         where: {
           userId: user.id,
           name: { contains: search, mode: "insensitive" },
