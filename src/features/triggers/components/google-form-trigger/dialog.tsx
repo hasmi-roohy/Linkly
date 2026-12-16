@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CopyIcon, AlertTriangleIcon } from "lucide-react";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { toast } from "sonner";
 import { generateGoogleFormScript } from "./utils";
 
@@ -23,6 +24,7 @@ interface Props {
 export const GoogleFormTriggerDialog = ({ open, onOpenChange }: Props) => {
   const params = useParams();
   const workflowId = params.workflowId as string;
+  const [webhookSecret, setWebhookSecret] = useState("");
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
   const webhookUrl = `${baseUrl}/api/webhooks/google-form?workflowId=${workflowId}`;
@@ -48,6 +50,22 @@ export const GoogleFormTriggerDialog = ({ open, onOpenChange }: Props) => {
         </DialogHeader>
 
         <div className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="google-form-secret">Webhook secret</Label>
+            <Input
+              id="google-form-secret"
+              type="password"
+              autoComplete="off"
+              placeholder="Paste the GOOGLE_FORM_WEBHOOK_SECRET from your .env"
+              value={webhookSecret}
+              onChange={(event) => setWebhookSecret(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Set GOOGLE_FORM_WEBHOOK_SECRET to a long random value in the Linkly server environment.
+              Enter that same value here before copying the Apps Script. Treat the script as a secret.
+              This field is not stored in your browser or database.
+            </p>
+          </div>
           {/* Webhook URL */}
           <div className="space-y-2">
             <Label htmlFor="webhook-url">Webhook URL</Label>
@@ -154,9 +172,10 @@ export const GoogleFormTriggerDialog = ({ open, onOpenChange }: Props) => {
               type="button"
               variant="outline"
               className="w-full"
+              disabled={!webhookSecret.trim()}
               onClick={() =>
                 copyToClipboard(
-                  generateGoogleFormScript(webhookUrl),
+                  generateGoogleFormScript(webhookUrl, webhookSecret),
                   "Apps Script",
                 )
               }
