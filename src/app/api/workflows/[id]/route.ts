@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import type { Node, Edge } from "@xyflow/react";
 import prisma from "@/lib/db";
+import { validateWorkflowGraph } from "@/lib/workflow-validation";
 import { NodeType } from "@/generated/prisma";
 import {
   getSessionUser,
@@ -49,6 +50,10 @@ export async function PATCH(req: NextRequest, { params }: RouteContext) {
   const { id } = await params;
   const body = await req.json().catch(() => null);
   if (!body) return badRequest("Invalid JSON body");
+  if (Array.isArray(body.nodes) && Array.isArray(body.edges)) {
+    const problem = validateWorkflowGraph(body.nodes, body.edges);
+    if (problem) return badRequest(problem);
+  }
 
   return handle(async () => {
     // Path A: rename
