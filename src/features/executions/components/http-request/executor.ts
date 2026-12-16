@@ -4,6 +4,7 @@ import ky, { type Options as KyOptions } from "ky";
 import type { NodeExecutor } from "@/features/executions/types";
 import { httpRequestChannel } from "@/inngest/channels/http-request";
 import { safePublish } from "@/inngest/safe-publish";
+import { validateOutboundUrl } from "@/lib/outbound-url";
 
 Handlebars.registerHelper("json", (context) => {
   const jsonString = JSON.stringify(context, null, 2);
@@ -53,12 +54,12 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
         throw new NonRetriableError("HTTP Request node: Method not configured");
       }
 
-      const endpoint = Handlebars.compile(data.endpoint)(context);
+      const endpoint = await validateOutboundUrl(Handlebars.compile(data.endpoint)(context));
       const method = data.method;
 
       console.log("[Linkly][HTTP] Executing", method, "request to:", endpoint);
 
-      const options: KyOptions = { method };
+      const options: KyOptions = { method, redirect: "error", retry: { limit: 0 }, timeout: 15000 };
 
       if (["POST", "PUT", "PATCH"].includes(method)) {
         const resolved = Handlebars.compile(data.body || "{}")(context);
