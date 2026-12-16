@@ -58,7 +58,7 @@ export async function validateOutboundUrl(input: string): Promise<string> {
   if (type === 4) {
     if (!publicIPv4(host)) throw new NonRetriableError("HTTP Request: private or reserved IP addresses are blocked");
   } else {
-    let addresses: Awaited<ReturnType<typeof lookup>>;
+    let addresses: { address: string; family: number }[];
     try {
       addresses = await lookup(host, { all: true });
     } catch {
