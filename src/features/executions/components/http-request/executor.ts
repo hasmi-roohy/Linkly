@@ -37,7 +37,7 @@ export const httpRequestExecutor: NodeExecutor<HttpRequestData> = async ({
   );
 
   try {
-    const result = await step.run("http-request", async () => {
+    const result = await step.run(`http-request-${nodeId}`, async () => {
       if (!data.endpoint) {
         console.log("[Linkly][HTTP] Error: No endpoint configured for node:", nodeId);
         throw new NonRetriableError("HTTP Request node: No endpoint configured");

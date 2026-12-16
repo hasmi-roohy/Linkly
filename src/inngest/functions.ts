@@ -24,18 +24,26 @@ export const executeWorkflow = inngest.createFunction(
   {
     id: "execute-workflow",
     retries: process.env.NODE_ENV === "production" ? 3 : 0,
-    onFailure: async ({ event, step }) => {
+    onFailure: async ({ event }) => {
+      const eventId = event.data.event.id;
+
       logError("FAILED", {
-        eventId: event.data.event.id,
+        eventId,
         error: event.data.error.message,
         stack: event.data.error.stack,
       });
-      return prisma.execution.update({
-        where: { inngestEventId: event.data.event.id },
+
+      // An invalid event may fail before its execution record is created.
+      // updateMany safely handles this case without failing the failure handler.
+      if (!eventId) return;
+
+      await prisma.execution.updateMany({
+        where: { inngestEventId: eventId },
         data: {
           status: ExecutionStatus.FAILED,
           error: event.data.error.message,
           errorStack: event.data.error.stack,
+          completedAt: new Date(),
         },
       });
     },
