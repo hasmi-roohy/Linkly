@@ -39,6 +39,8 @@ export const useSuspenseExecutions = () => {
   const [params] = useExecutionsParams();
   return useSuspenseQuery({
     queryKey: ["executions", params],
+    refetchOnMount: "always",
+    refetchInterval: 5000,
     queryFn: () => fetchJson<ExecutionsPage>(buildListUrl(params)),
   });
 };
@@ -47,6 +49,8 @@ export const useSuspenseExecutions = () => {
 export const useSuspenseExecution = (id: string) => {
   return useSuspenseQuery({
     queryKey: ["execution", id],
+    refetchInterval: (query) =>
+      query.state.data?.status === "RUNNING" ? 3000 : false,
     queryFn: () => fetchJson<ExecutionListItem>(`/api/executions/${id}`),
   });
 };

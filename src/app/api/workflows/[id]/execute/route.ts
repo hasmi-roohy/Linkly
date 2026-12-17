@@ -17,8 +17,8 @@ export async function POST(_req: NextRequest, { params }: RouteContext) {
       where: { id, userId: user.id },
     });
 
-    await sendWorkflowExecution({ workflowId: id });
+    const { ids } = await sendWorkflowExecution({ workflowId: id });
 
-    return workflow;
+    return { ...workflow, eventId: ids[0] };
   });
 }

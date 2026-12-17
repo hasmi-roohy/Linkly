@@ -47,3 +47,6 @@ Nodebase_Project/
 
 # Sentry Config File
 .env.sentry-build-plugin
+
+# Local Inngest history can contain event payloads
+/.inngest/

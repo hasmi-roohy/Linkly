@@ -164,13 +164,21 @@ export const useUpdateWorkflow = () => {
 
 /** Trigger workflow execution via Inngest */
 export const useExecuteWorkflow = () => {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (vars: { id: string }) =>
-      fetchJson<WorkflowListItem>(`/api/workflows/${vars.id}/execute`, {
+      fetchJson<WorkflowListItem & { eventId: string }>(`/api/workflows/${vars.id}/execute`, {
         method: "POST",
       }),
     onSuccess: (data) => {
-      toast.success(`Workflow "${data.name}" queued for execution`);
+      void queryClient.invalidateQueries({ queryKey: ["executions"] });
+      toast.success(`Workflow "${data.name}" queued for execution`, {
+        description: `Event ID: ${data.eventId}`,
+        action: {
+          label: "View runs",
+          onClick: () => window.location.assign("/executions"),
+        },
+      });
     },
     onError: (error: Error) => {
       toast.error(`Failed to execute workflow: ${error.message}`);
